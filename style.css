@@ -54,3 +54,6 @@ footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem;
   nav a { padding:.7rem 0; border-top:1px solid #fff2; }
   .hero { padding-top:.5rem; }
 }
+.logo { display:flex; align-items:center; gap:.6rem; line-height:1.1; font-family:system-ui, sans-serif; font-weight:500; }
+.logo svg { color:#7fe0c8; }
+.logo small { display:block; font-size:.7rem; font-weight:400; letter-spacing:.15em; color:#7fe0c8; }
