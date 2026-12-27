@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let ctx, analyser, buffer, live, fileName = 'song';
+let ctx, rec, recorder, endAt = 0, cover, analyser, buffer, live, fileName = 'song';
 let playing = false, offset = 0, startedAt = 0, rate = 0.8, angle = 0, last = 0;
 const TAIL = 4;
 
@@ -77,6 +77,8 @@ async function load(file) {
     analyser = ctx.createAnalyser();
     analyser.fftSize = 128;
     analyser.connect(ctx.destination);
+    rec = ctx.createMediaStreamDestination();
+    analyser.connect(rec);
   }
   $('status').textContent = 'Loading…';
   try {
@@ -87,9 +89,11 @@ async function load(file) {
   }
   fileName = file.name.replace(/\.[^.]+$/, '');
   $('name').textContent = file.name;
+  $('studio').hidden = false;
+  $('studio').scrollIntoView();
   $('status').textContent = '';
   offset = 0;
-  ['play', 'seek', 'save'].forEach(id => $(id).disabled = false);
+  ['play', 'seek', 'save', 'savev'].forEach(id => $(id).disabled = false);
 }
 
 function update() {
@@ -162,29 +166,101 @@ const viz = $('viz').getContext('2d');
 function draw() {
   const data = new Uint8Array(64);
   analyser?.getByteFrequencyData(data);
-  viz.clearRect(0, 0, 900, 160);
+  viz.fillStyle = '#0f2e33';
+  viz.fillRect(0, 0, 720, 720);
+  viz.save();
+  viz.translate(360, 300);
+  viz.rotate(angle * Math.PI / 180);
+  viz.beginPath();
+  viz.arc(0, 0, 220, 0, 7);
+  viz.fillStyle = '#061518';
+  viz.fill();
+  viz.clip();
+  if (cover) {
+    const k = 440 / Math.min(cover.width, cover.height);
+    viz.drawImage(cover, -cover.width * k / 2, -cover.height * k / 2, cover.width * k, cover.height * k);
+  } else {
+    viz.fillStyle = '#ffb454';
+    viz.fillRect(-70, -70, 140, 140);
+    viz.fillStyle = '#17424a';
+    viz.fillRect(-190, -4, 100, 8);
+  }
+  viz.restore();
   viz.fillStyle = '#ffb454';
-  data.slice(0, 48).forEach((v, i) => {
-    const h = Math.max(4, v / 255 * 160);
-    viz.fillRect(i * 19, (160 - h) / 2, 10, h);
+  data.slice(0, 40).forEach((v, i) => {
+    const h = 8 + v / 255 * 110;
+    viz.fillRect(62 + i * 15, 650 - h, 9, h);
   });
+  viz.fillStyle = '#e6f4f1';
+  viz.font = '28px system-ui';
+  viz.textAlign = 'center';
+  viz.fillText(fileName, 360, 695, 660);
 }
 
-// 3D tilt follows the pointer
-$('stage').onpointermove = e => {
-  const b = $('stage').getBoundingClientRect();
-  $('deck').style.setProperty('--x', ((e.clientY - b.top) / b.height - 0.5) * -20 + 'deg');
-  $('deck').style.setProperty('--y', ((e.clientX - b.left) / b.width - 0.5) * 25 + 'deg');
+function lock(on) {
+  $('controls').disabled = on;
+  ['play', 'seek', 'save', 'file', 'link'].forEach(id => $(id).disabled = on);
+  $('linkForm').querySelector('button').disabled = on;
+  $('savev').textContent = on ? 'Cancel video' : 'Download video';
+}
+
+function saveVideo() {
+  if (recorder) { recorder.cancelled = true; stop(); recorder.stop(); return; }
+  const type = window.MediaRecorder && ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    .find(t => MediaRecorder.isTypeSupported(t));
+  if (!type) { $('status').textContent = 'This browser cannot record video. Try Chrome.'; return; }
+  stop();
+  offset = 0;
+  play();
+  const stream = new MediaStream([...$('viz').captureStream(30).getVideoTracks(), ...rec.stream.getAudioTracks()]);
+  const r = recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 });
+  const parts = [];
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => {
+    recorder = null;
+    endAt = 0;
+    lock(false);
+    $('status').textContent = r.cancelled ? 'Video cancelled.' : 'Video downloaded.';
+    if (r.cancelled) return;
+    const url = URL.createObjectURL(new Blob(parts, { type }));
+    const ext = type.includes('mp4') ? 'mp4' : 'webm';
+    Object.assign(document.createElement('a'), { href: url, download: `${fileName} (velvet tempo).${ext}` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  r.start(1000);
+  lock(true);
+  $('status').textContent = 'Recording video. It takes as long as the song, so keep this tab open.';
+}
+
+$('savev').onclick = saveVideo;
+$('cover').onchange = async e => {
+  if (e.target.files[0]) cover = await createImageBitmap(e.target.files[0]);
 };
-$('stage').onpointerleave = () => $('deck').removeAttribute('style');
+$('linkForm').onsubmit = async e => {
+  e.preventDefault();
+  $('status').textContent = 'Loading link…';
+  try {
+    const url = new URL($('link').value);
+    if (/youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|tiktok\.com|facebook\.com/.test(url.hostname))
+      throw new Error('YouTube, Spotify and similar links are not supported. Upload a file you have the right to use.');
+    const res = await fetch(url).catch(() => null);
+    if (!res?.ok) throw new Error('This site does not allow the file to be loaded. Upload it instead.');
+    const blob = await res.blob();
+    await load(new File([blob], decodeURIComponent(url.pathname.split('/').pop()) || 'song'));
+  } catch (err) {
+    $('status').textContent = err.message;
+  }
+};
 
 function frame(now) {
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    angle += (now - last) * (playing ? 0.12 * rate : 0.015);
-    $('disc').style.transform = `rotate(${angle}deg)`;
-  }
+  if (playing || !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    angle += (now - last) * (playing ? 0.12 * rate : 0);
   last = now;
   draw();
+  if (recorder && !playing) {
+    endAt ||= now + (+$('reverb').value ? TAIL * 1000 : 200);
+    if (now > endAt && recorder.state === 'recording') recorder.stop();
+  }
   if (buffer) {
     const p = position(), s = Math.floor(p / rate);
     if (document.activeElement !== $('seek')) $('seek').value = p / buffer.duration * 1000;
