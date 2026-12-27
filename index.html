@@ -3,69 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Velvet Tempo: slowed + reverb and 8D audio studio</title>
+<title>Velvet Tempo: slowed + reverb, nightcore and 8D audio studio</title>
 <meta name="description" content="Make slowed + reverb, nightcore and 8D versions of your songs in the browser. Free, and your file is never uploaded.">
+<meta name="theme-color" content="#071a1e">
+<meta property="og:title" content="Velvet Tempo: slowed + reverb studio">
+<meta property="og:description" content="Slowed, nightcore and 8D versions of your songs, made in your browser.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071a1e'/%3E%3Cpath d='M8 13v6M13 9v14M18 6v20M23 11v10' stroke='%23ffb454' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="glow" aria-hidden="true"><i></i><i></i></div>
+
 <header>
-<a class="logo" href="#top">
-  <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
-    <path d="M24 3.5a20.5 20.5 0 1 0 0 41a20.5 20.5 0 0 0 0-41Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
-    <path d="M13 21v6M18 16v16M23 12v24M28 17v14M33 21v6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="M34 19.5L41 24L34 28.5Z" fill="currentColor"/>
-  </svg>
-  <span>TONE-SHIFT<small>slowed + reverb</small></span>
-</a>
+  <a class="logo" href="#top">
+    <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+      <circle cx="24" cy="24" r="20.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M13 21v6M18 16v16M23 12v24M28 17v14M33 21v6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+    </svg>
+    <span>Velvet Tempo</span>
+  </a>
   <button type="button" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
-  <nav><a href="#studio">Studio</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+  <nav><a href="#top">Studio</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
 </header>
 
 <main id="top">
   <section class="hero">
-    <h1>Give your songs room to breathe</h1>
-    <p>Slowed + reverb versions of your songs, made in your browser.</p>
-    <label id="drop"><input type="file" id="file" accept="audio/*,video/*"><strong>Upload a song or video</strong><br>or drop it here</label>
-    <p id="status" role="status"></p>
+    <p class="badge"><span></span>Free · No sign-up · Runs in your browser</p>
+    <h1>Give your songs <em>room to breathe</em></h1>
+    <p class="lead">Make slowed + reverb, nightcore and 8D versions in seconds.</p>
+    <div class="wave" aria-hidden="true"></div>
+    <label id="drop">
+      <input type="file" id="file" accept="audio/*,video/*">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <strong>Drop a song or video here</strong>
+      <span class="cta">Choose file</span>
+      <small>MP3, WAV or MP4 with sound · Your file never leaves your device</small>
+    </label>
+    <button type="button" id="sample" class="link">No file handy? Try a sample loop</button>
+    <p class="status" role="status"></p>
   </section>
 
   <section id="studio" class="panel" hidden>
     <fieldset id="controls">
       <strong id="name"></strong>
-      <div class="row">
-        <button type="button" data-p="0.8,35,3">Slowed + reverb</button>
-        <button type="button" data-p="0.7,55,5">Deep slowed</button>
-        <button type="button" data-p="1.25,0,0">Nightcore</button>
-        <button type="button" data-p="1,0,0">Original</button>
+      <div class="row presets">
+        <button type="button" data-p="0.8,35,3,0" aria-pressed="true">Slowed + reverb</button>
+        <button type="button" data-p="0.7,55,5,0" aria-pressed="false">Deep slowed</button>
+        <button type="button" data-p="1.25,0,0,0" aria-pressed="false">Nightcore</button>
+        <button type="button" data-p="1,25,2,1" aria-pressed="false">8D</button>
+        <button type="button" data-p="1,0,0,0" aria-pressed="false">Original</button>
       </div>
       <label>Speed <output id="speedOut"></output><input type="range" id="speed" min="0.5" max="1.5" step="0.01" value="0.8"></label>
       <label>Reverb <output id="reverbOut"></output><input type="range" id="reverb" min="0" max="100" value="35"></label>
       <label>Bass boost <output id="bassOut"></output><input type="range" id="bass" min="0" max="12" value="3"></label>
-      <label><input type="checkbox" id="eight"> 8D audio (best with headphones)</label>
+      <label class="check"><input type="checkbox" id="eight"> 8D audio (best with headphones)</label>
     </fieldset>
     <div class="preview">
       <canvas id="viz" width="720" height="720" aria-label="Visualizer"></canvas>
       <div class="row">
         <button type="button" id="play" disabled>Play</button>
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" disabled>
-        <output id="time">0:00</output>
+        <output id="time">0:00 / 0:00</output>
       </div>
-      <div class="row">
-        <button type="button" id="save" disabled>Download audio</button>
-      </div>
+      <button type="button" id="save" disabled>Download WAV</button>
+      <p class="status" role="status"></p>
     </div>
   </section>
 
-  <section id="how">
+  <section id="how" class="reveal">
     <h2>How it works</h2>
     <ol class="steps">
-      <li><h3>Add a song</h3>Upload a song or your own video from your device.</li>
-      <li><h3>Shape the sound</h3>Start with a preset, then fine tune it while it plays.</li>
-      <li><h3>Download</h3>Save the finished track as a WAV file.</li>
+      <li><h3>Add a song</h3><p>Pick an audio file or your own video from your device.</p></li>
+      <li><h3>Shape the sound</h3><p>Start with a preset, then fine tune it while it plays.</p></li>
+      <li><h3>Download</h3><p>Save the finished track as a WAV file.</p></li>
     </ol>
   </section>
 
-  <section id="faq">
+  <section id="faq" class="reveal">
     <h2>Questions</h2>
     <details><summary>Is my song uploaded anywhere?</summary><p>No. All processing happens in your browser.</p></details>
     <details><summary>Can I publish what I make?</summary><p>Only if you own the song or have permission from the rights holder.</p></details>

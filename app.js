@@ -1,6 +1,9 @@
 const $ = id => document.getElementById(id);
 let ctx, analyser, buffer, live, fileName = 'song';
-let playing = false, offset = 0, startedAt = 0, rate = 0.8, angle = 0, last = 0;
+let playing = false, seeking = false, offset = 0, startedAt = 0, rate = 0.8, angle = 0, last = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const say = msg => document.querySelectorAll('.status').forEach(el => el.textContent = msg);
+const clock = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const TAIL = 4;
 
 // Fake room echo: decaying noise
@@ -64,34 +67,68 @@ function play() {
   rate = +$('speed').value;
   startedAt = ctx.currentTime;
   live.src.start(0, offset);
-  live.src.onended = () => { playing = false; offset = 0; $('play').textContent = 'Play'; };
+  const { lfo } = live;
+  live.src.onended = () => { lfo.stop(); playing = false; offset = 0; $('play').textContent = 'Play'; };
   playing = true;
   $('play').textContent = 'Pause';
+}
+
+function setup() {
+  if (ctx) return;
+  ctx = new AudioContext();
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 128;
+  analyser.connect(ctx.destination);
+}
+
+function ready(next, name) {
+  stop();
+  buffer = next;
+  fileName = name.replace(/\.[^.]+$/, '');
+  $('name').textContent = name;
+  $('studio').hidden = false;
+  $('studio').scrollIntoView();
+  say('');
+  offset = 0;
+  ['play', 'seek', 'save'].forEach(id => $(id).disabled = false);
 }
 
 async function load(file) {
   if (!file) return;
   stop();
-  if (!ctx) {
-    ctx = new AudioContext();
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 128;
-    analyser.connect(ctx.destination);
-  }
-  $('status').textContent = 'Loading…';
+  setup();
+  say('Loading…');
   try {
-    buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+    ready(await ctx.decodeAudioData(await file.arrayBuffer()), file.name);
   } catch {
-    $('status').textContent = 'Could not read this file. Try an MP3, WAV or MP4 with sound.';
-    return;
+    say('Could not read this file. Try an MP3, WAV or MP4 with sound.');
   }
-  fileName = file.name.replace(/\.[^.]+$/, '');
-  $('name').textContent = file.name;
-  $('studio').hidden = false;
-  $('studio').scrollIntoView();
-  $('status').textContent = '';
-  offset = 0;
-  ['play', 'seek', 'save'].forEach(id => $(id).disabled = false);
+}
+
+// Short chord loop generated in the browser, so there is no licensed audio
+async function sample() {
+  setup();
+  say('Loading…');
+  const sr = 44100, off = new OfflineAudioContext(2, sr * 12, sr);
+  const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [130.81, 164.81, 196], [196, 246.94, 293.66]];
+  const note = (freq, at, len, vol, type) => {
+    const o = off.createOscillator(), g = off.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, at + len);
+    o.connect(g).connect(off.destination);
+    o.start(at);
+    o.stop(at + len);
+  };
+  chords.forEach((chord, i) => {
+    const at = i * 3;
+    chord.forEach(f => note(f, at, 2.9, 0.09, 'triangle'));
+    note(chord[0] / 2, at, 2.5, 0.22, 'sine');
+    [0, 1, 2, 1, 2, 0].forEach((n, k) => note(chord[n] * 2, at + k * 0.5, 0.6, 0.08, 'sine'));
+  });
+  ready(await off.startRendering(), 'Sample loop');
 }
 
 function update() {
@@ -101,6 +138,8 @@ function update() {
   $('speedOut').textContent = rate.toFixed(2) + 'x';
   $('reverbOut').textContent = $('reverb').value + '%';
   $('bassOut').textContent = $('bass').value + ' dB';
+  const now = [$('speed').value, $('reverb').value, $('bass').value, +$('eight').checked].map(Number).join();
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === now));
 }
 
 function toWav(buf) {
@@ -123,7 +162,7 @@ function toWav(buf) {
 
 async function save() {
   $('save').disabled = true;
-  $('status').textContent = 'Making your file…';
+  say('Making your file…');
   try {
     const tail = +$('reverb').value ? TAIL : 0;
     const seconds = buffer.duration / $('speed').value + tail;
@@ -134,20 +173,26 @@ async function save() {
     const url = URL.createObjectURL(toWav(await off.startRendering()));
     Object.assign(document.createElement('a'), { href: url, download: fileName + ' (velvet tempo).wav' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    $('status').textContent = 'Downloaded.';
+    say('Downloaded.');
   } catch {
-    $('status').textContent = 'Download failed. Try a shorter song.';
+    say('Download failed. Try a shorter song.');
   }
   $('save').disabled = false;
 }
 
-$('file').onchange = e => load(e.target.files[0]);
+$('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+$('sample').onclick = sample;
+// A file dropped outside the box should not replace the page
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => e.preventDefault());
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); load(e.dataTransfer.files[0]); };
 $('play').onclick = () => playing ? stop() : play();
 $('save').onclick = save;
+$('seek').oninput = () => seeking = true;
 $('seek').onchange = e => {
+  seeking = false;
   const was = playing;
   stop();
   offset = e.target.value / 1000 * buffer.duration;
@@ -156,7 +201,11 @@ $('seek').onchange = e => {
 $('eight').onchange = update;
 ['speed', 'reverb', 'bass'].forEach(id => $(id).oninput = update);
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-  [$('speed').value, $('reverb').value, $('bass').value] = b.dataset.p.split(',');
+  const [speed, reverb, bass, eight] = b.dataset.p.split(',');
+  $('speed').value = speed;
+  $('reverb').value = reverb;
+  $('bass').value = bass;
+  $('eight').checked = eight === '1';
   update();
 });
 
@@ -164,30 +213,38 @@ const viz = $('viz').getContext('2d');
 function draw() {
   const data = new Uint8Array(64);
   analyser?.getByteFrequencyData(data);
-  viz.fillStyle = '#0f2e33';
-  viz.fillRect(0, 0, 720, 720);
+  viz.clearRect(0, 0, 720, 720);
+
+  // radial spectrum
   viz.save();
-  viz.translate(360, 300);
+  viz.translate(360, 360);
+  viz.lineCap = 'round';
+  viz.lineWidth = 6;
+  for (let i = 0; i < 80; i++) {
+    const v = data[i < 40 ? i : 79 - i] / 255;
+    viz.rotate(Math.PI / 40);
+    viz.strokeStyle = `rgba(127, 224, 200, ${0.25 + v * 0.75})`;
+    viz.beginPath();
+    viz.moveTo(0, -262);
+    viz.lineTo(0, -272 - v * 76);
+    viz.stroke();
+  }
+
+  // record
   viz.rotate(angle * Math.PI / 180);
-  viz.beginPath();
-  viz.arc(0, 0, 220, 0, 7);
-  viz.fillStyle = '#061518';
-  viz.fill();
-  viz.clip();
-  viz.fillStyle = '#ffb454';
-  viz.fillRect(-70, -70, 140, 140);
-  viz.fillStyle = '#17424a';
-  viz.fillRect(-190, -4, 100, 8);
+  const disc = (r, fill) => { viz.beginPath(); viz.arc(0, 0, r, 0, Math.PI * 2); viz.fillStyle = fill; viz.fill(); };
+  disc(240, '#030d0f');
+  viz.lineWidth = 2;
+  viz.strokeStyle = '#ffffff12';
+  for (let r = 105; r < 232; r += 14) { viz.beginPath(); viz.arc(0, 0, r, 0, Math.PI * 2); viz.stroke(); }
+  viz.strokeStyle = '#ffffff40';
+  viz.lineWidth = 8;
+  viz.beginPath(); viz.arc(0, 0, 180, -0.5, 0.3); viz.stroke();
+  disc(86, '#ffb454');
+  viz.fillStyle = '#1c1204';
+  viz.fillRect(-44, -36, 88, 8);
+  disc(10, '#071a1e');
   viz.restore();
-  viz.fillStyle = '#ffb454';
-  data.slice(0, 40).forEach((v, i) => {
-    const h = 8 + v / 255 * 110;
-    viz.fillRect(62 + i * 15, 650 - h, 9, h);
-  });
-  viz.fillStyle = '#e6f4f1';
-  viz.font = '28px system-ui';
-  viz.textAlign = 'center';
-  viz.fillText(buffer ? fileName : 'Velvet Tempo', 360, 695, 660);
 }
 
 const menu = on => {
@@ -198,16 +255,32 @@ $('menu').onclick = () => menu($('menu').getAttribute('aria-expanded') !== 'true
 document.querySelector('nav').onclick = () => menu(false);
 
 function frame(now) {
-  if (playing || !matchMedia('(prefers-reduced-motion: reduce)').matches)
-    angle += (now - last) * (playing ? 0.12 * rate : 0);
+  if (playing && !calm.matches) angle += (now - last) * 0.12 * rate;
   last = now;
-  draw();
   if (buffer) {
-    const p = position(), s = Math.floor(p / rate);
-    if (document.activeElement !== $('seek')) $('seek').value = p / buffer.duration * 1000;
-    $('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    draw();
+    const p = position();
+    if (!seeking) $('seek').value = p / buffer.duration * 1000;
+    $('time').textContent = `${clock(p / rate)} / ${clock(buffer.duration / rate)}`;
   }
   requestAnimationFrame(frame);
 }
+
+// hero waveform bars
+document.querySelector('.wave').append(...Array.from({ length: 36 }, (_, i) => {
+  const bar = document.createElement('i');
+  bar.style.maxHeight = 30 + 70 * Math.sin((i + 1) / 37 * Math.PI) + '%';
+  bar.style.animationDelay = -(i % 9) * 0.23 - (i % 4) * 0.11 + 's';
+  return bar;
+}));
+
+// fade sections in on scroll
+const seen = new IntersectionObserver(list => list.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.remove('wait'); seen.unobserve(e.target); }
+}), { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => {
+  if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('wait'); seen.observe(el); }
+});
+
 update();
 requestAnimationFrame(frame);
