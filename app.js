@@ -171,7 +171,7 @@ async function save() {
     apply(g);
     g.src.start();
     const url = URL.createObjectURL(toWav(await off.startRendering()));
-    Object.assign(document.createElement('a'), { href: url, download: fileName + ' (velvet tempo).wav' }).click();
+    Object.assign(document.createElement('a'), { href: url, download: fileName + ' (slowed-revia).wav' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     say('Downloaded.');
   } catch {

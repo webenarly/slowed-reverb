@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://slowed-reverb-pi.vercel.app/sitemap.xml

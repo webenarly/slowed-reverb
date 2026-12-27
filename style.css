@@ -23,7 +23,7 @@ nav a:hover { color:var(--ink); background:var(--panel); }
 main, footer { max-width:66rem; width:calc(100% - 2rem); margin-inline:auto; }
 section { scroll-margin-top:6rem; margin-bottom:7rem; }
 h1, h2 { font-family:var(--serif); font-weight:400; text-wrap:balance; }
-h1 { font-size:clamp(3rem, 8vw, 5.6rem); line-height:1; letter-spacing:-.01em; margin:0 0 1.25rem; }
+h1 { font-size:clamp(2.5rem, 6vw, 4.2rem); line-height:1; letter-spacing:-.01em; margin:0 0 1.25rem; }
 h1 em { display:block; background:linear-gradient(100deg, var(--mint), var(--accent) 60%, var(--mint)); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; padding-bottom:.08em; animation:shine 9s linear infinite; }
 h2 { font-size:clamp(2.2rem, 5vw, 3rem); text-align:center; margin:0 0 2.5rem; }
 h3 { font-size:1.1rem; margin:0 0 .4rem; }
@@ -114,3 +114,7 @@ footer a { color:var(--accent); }
   html { scroll-behavior:auto; }
   .wave i { transform:scaleY(.5); }
 }
+
+.cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(16rem,1fr)); gap:1rem; }
+.cards article { padding:1.75rem; border:1px solid var(--line); border-radius:22px; background:var(--panel); }
+.cards p { margin:0; color:var(--muted); }
