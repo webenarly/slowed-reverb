@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let ctx, buffer, live, fileName = 'song';
+let ctx, analyser, buffer, live, fileName = 'song';
 let playing = false, offset = 0, startedAt = 0, rate = 0.8, angle = 0, last = 0;
 const TAIL = 4;
 
@@ -23,10 +23,15 @@ function build(c) {
   bass.type = 'lowshelf';
   bass.frequency.value = 200;
   conv.buffer = impulse(c);
+  const pan = c.createStereoPanner(), lfo = c.createOscillator(), depth = c.createGain();
+  lfo.frequency.value = 0.12;
+  lfo.connect(depth).connect(pan.pan);
+  lfo.start();
+  pan.connect(c === ctx ? analyser : c.destination);
   src.connect(bass);
-  bass.connect(dry).connect(c.destination);
-  bass.connect(conv).connect(wet).connect(c.destination);
-  return { src, bass, dry, wet };
+  bass.connect(dry).connect(pan);
+  bass.connect(conv).connect(wet).connect(pan);
+  return { src, bass, dry, wet, lfo, depth };
 }
 
 function apply(g) {
@@ -35,6 +40,7 @@ function apply(g) {
   g.bass.gain.value = +$('bass').value;
   g.dry.gain.value = 1 - mix * 0.5;
   g.wet.gain.value = mix;
+  g.depth.gain.value = $('eight').checked ? 0.85 : 0;
 }
 
 const position = () =>
@@ -46,6 +52,7 @@ function stop() {
   playing = false;
   live.src.onended = null;
   live.src.stop();
+  live.lfo.stop();
   $('play').textContent = 'Play';
 }
 
@@ -65,7 +72,12 @@ function play() {
 async function load(file) {
   if (!file) return;
   stop();
-  ctx ||= new AudioContext();
+  if (!ctx) {
+    ctx = new AudioContext();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 128;
+    analyser.connect(ctx.destination);
+  }
   $('status').textContent = 'Loading…';
   try {
     buffer = await ctx.decodeAudioData(await file.arrayBuffer());
@@ -118,7 +130,7 @@ async function save() {
     apply(g);
     g.src.start();
     const url = URL.createObjectURL(toWav(await off.startRendering()));
-    Object.assign(document.createElement('a'), { href: url, download: fileName + ' (dhire).wav' }).click();
+    Object.assign(document.createElement('a'), { href: url, download: fileName + ' (velvet tempo).wav' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     $('status').textContent = 'Downloaded.';
   } catch {
@@ -139,18 +151,40 @@ $('seek').onchange = e => {
   offset = e.target.value / 1000 * buffer.duration;
   if (was) play();
 };
+$('eight').onchange = update;
 ['speed', 'reverb', 'bass'].forEach(id => $(id).oninput = update);
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
   [$('speed').value, $('reverb').value, $('bass').value] = b.dataset.p.split(',');
   update();
 });
 
+const viz = $('viz').getContext('2d');
+function draw() {
+  const data = new Uint8Array(64);
+  analyser?.getByteFrequencyData(data);
+  viz.clearRect(0, 0, 900, 160);
+  viz.fillStyle = '#ffb454';
+  data.slice(0, 48).forEach((v, i) => {
+    const h = Math.max(4, v / 255 * 160);
+    viz.fillRect(i * 19, (160 - h) / 2, 10, h);
+  });
+}
+
+// 3D tilt follows the pointer
+$('stage').onpointermove = e => {
+  const b = $('stage').getBoundingClientRect();
+  $('deck').style.setProperty('--x', ((e.clientY - b.top) / b.height - 0.5) * -20 + 'deg');
+  $('deck').style.setProperty('--y', ((e.clientX - b.left) / b.width - 0.5) * 25 + 'deg');
+};
+$('stage').onpointerleave = () => $('deck').removeAttribute('style');
+
 function frame(now) {
-  if (playing && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    angle += (now - last) * 0.12 * rate;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    angle += (now - last) * (playing ? 0.12 * rate : 0.015);
     $('disc').style.transform = `rotate(${angle}deg)`;
   }
   last = now;
+  draw();
   if (buffer) {
     const p = position(), s = Math.floor(p / rate);
     if (document.activeElement !== $('seek')) $('seek').value = p / buffer.duration * 1000;
