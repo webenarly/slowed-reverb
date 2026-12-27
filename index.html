@@ -10,13 +10,14 @@
 <body>
 <header>
   <a class="logo" href="#top">Velvet Tempo</a>
+  <button type="button" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
   <nav><a href="#studio">Studio</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
 </header>
 
 <main id="top">
   <section class="hero">
     <h1>Give your songs room to breathe</h1>
-    <p>Slowed + reverb versions as audio and video, made in your browser.</p>
+    <p>Slowed + reverb versions of your songs, made in your browser.</p>
     <label id="drop"><input type="file" id="file" accept="audio/*,video/*"><strong>Upload a song or video</strong><br>or drop it here</label>
     <p id="status" role="status"></p>
   </section>
@@ -34,10 +35,9 @@
       <label>Reverb <output id="reverbOut"></output><input type="range" id="reverb" min="0" max="100" value="35"></label>
       <label>Bass boost <output id="bassOut"></output><input type="range" id="bass" min="0" max="12" value="3"></label>
       <label><input type="checkbox" id="eight"> 8D audio (best with headphones)</label>
-      <label>Video cover photo (optional)<input type="file" id="cover" accept="image/*"></label>
     </fieldset>
     <div class="preview">
-      <canvas id="viz" width="720" height="1280" aria-label="Video preview"></canvas>
+      <canvas id="viz" width="720" height="720" aria-label="Visualizer"></canvas>
       <div class="row">
         <button type="button" id="play" disabled>Play</button>
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" disabled>
@@ -45,7 +45,6 @@
       </div>
       <div class="row">
         <button type="button" id="save" disabled>Download audio</button>
-        <button type="button" id="savev" disabled>Download video</button>
       </div>
     </div>
   </section>
@@ -55,7 +54,7 @@
     <ol class="steps">
       <li><h3>Add a song</h3>Upload a song or your own video from your device.</li>
       <li><h3>Shape the sound</h3>Start with a preset, then fine tune it while it plays.</li>
-      <li><h3>Download</h3>Save it as WAV audio or as a 9:16 video for Reels, Shorts and TikTok.</li>
+      <li><h3>Download</h3>Save the finished track as a WAV file.</li>
     </ol>
   </section>
 

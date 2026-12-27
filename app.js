@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let ctx, rec, recorder, endAt = 0, cover, analyser, buffer, live, fileName = 'song';
+let ctx, analyser, buffer, live, fileName = 'song';
 let playing = false, offset = 0, startedAt = 0, rate = 0.8, angle = 0, last = 0;
 const TAIL = 4;
 
@@ -77,8 +77,6 @@ async function load(file) {
     analyser = ctx.createAnalyser();
     analyser.fftSize = 128;
     analyser.connect(ctx.destination);
-    rec = ctx.createMediaStreamDestination();
-    analyser.connect(rec);
   }
   $('status').textContent = 'Loading…';
   try {
@@ -93,7 +91,7 @@ async function load(file) {
   $('studio').scrollIntoView();
   $('status').textContent = '';
   offset = 0;
-  ['play', 'seek', 'save', 'savev'].forEach(id => $(id).disabled = false);
+  ['play', 'seek', 'save'].forEach(id => $(id).disabled = false);
 }
 
 function update() {
@@ -167,83 +165,43 @@ function draw() {
   const data = new Uint8Array(64);
   analyser?.getByteFrequencyData(data);
   viz.fillStyle = '#0f2e33';
-  viz.fillRect(0, 0, 720, 1280);
+  viz.fillRect(0, 0, 720, 720);
   viz.save();
-  viz.translate(360, 500);
+  viz.translate(360, 300);
   viz.rotate(angle * Math.PI / 180);
   viz.beginPath();
-  viz.arc(0, 0, 290, 0, 7);
+  viz.arc(0, 0, 220, 0, 7);
   viz.fillStyle = '#061518';
   viz.fill();
   viz.clip();
-  if (cover) {
-    const k = 580 / Math.min(cover.width, cover.height);
-    viz.drawImage(cover, -cover.width * k / 2, -cover.height * k / 2, cover.width * k, cover.height * k);
-  } else {
-    viz.fillStyle = '#ffb454';
-    viz.fillRect(-70, -70, 140, 140);
-    viz.fillStyle = '#17424a';
-    viz.fillRect(-190, -4, 100, 8);
-  }
+  viz.fillStyle = '#ffb454';
+  viz.fillRect(-70, -70, 140, 140);
+  viz.fillStyle = '#17424a';
+  viz.fillRect(-190, -4, 100, 8);
   viz.restore();
   viz.fillStyle = '#ffb454';
   data.slice(0, 40).forEach((v, i) => {
-    const h = 8 + v / 255 * 180;
-    viz.fillRect(62 + i * 15, 1040 - h, 9, h);
+    const h = 8 + v / 255 * 110;
+    viz.fillRect(62 + i * 15, 650 - h, 9, h);
   });
   viz.fillStyle = '#e6f4f1';
   viz.font = '28px system-ui';
   viz.textAlign = 'center';
-  viz.fillText(buffer ? fileName : 'Velvet Tempo', 360, 1110, 640);
+  viz.fillText(buffer ? fileName : 'Velvet Tempo', 360, 695, 660);
 }
 
-function lock(on) {
-  $('controls').disabled = on;
-  ['play', 'seek', 'save', 'file'].forEach(id => $(id).disabled = on);
-  $('savev').textContent = on ? 'Cancel video' : 'Download video';
-}
-
-function saveVideo() {
-  if (recorder) { recorder.cancelled = true; stop(); recorder.stop(); return; }
-  const type = window.MediaRecorder && ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
-    .find(t => MediaRecorder.isTypeSupported(t));
-  if (!type) { $('status').textContent = 'This browser cannot record video. Try Chrome.'; return; }
-  stop();
-  offset = 0;
-  play();
-  const stream = new MediaStream([...$('viz').captureStream(30).getVideoTracks(), ...rec.stream.getAudioTracks()]);
-  const r = recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 });
-  const parts = [];
-  r.ondataavailable = e => parts.push(e.data);
-  r.onstop = () => {
-    recorder = null;
-    endAt = 0;
-    lock(false);
-    $('status').textContent = r.cancelled ? 'Video cancelled.' : 'Video downloaded.';
-    if (r.cancelled) return;
-    const url = URL.createObjectURL(new Blob(parts, { type }));
-    const ext = type.includes('mp4') ? 'mp4' : 'webm';
-    Object.assign(document.createElement('a'), { href: url, download: `${fileName} (velvet tempo).${ext}` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  };
-  r.start(1000);
-  lock(true);
-  $('status').textContent = 'Recording video. It takes as long as the song, so keep this tab open.';
-}
-
-$('savev').onclick = saveVideo;
-$('cover').onchange = async e => {
-  if (e.target.files[0]) cover = await createImageBitmap(e.target.files[0]);
+const menu = on => {
+  document.querySelector('nav').classList.toggle('open', on);
+  $('menu').setAttribute('aria-expanded', on);
 };
+$('menu').onclick = () => menu($('menu').getAttribute('aria-expanded') !== 'true');
+document.querySelector('nav').onclick = () => menu(false);
+
 function frame(now) {
   if (playing || !matchMedia('(prefers-reduced-motion: reduce)').matches)
     angle += (now - last) * (playing ? 0.12 * rate : 0);
   last = now;
   draw();
-  if (recorder && !playing) {
-    endAt ||= now + (+$('reverb').value ? TAIL * 1000 : 200);
-    if (now > endAt && recorder.state === 'recording') recorder.stop();
-  }
   if (buffer) {
     const p = position(), s = Math.floor(p / rate);
     if (document.activeElement !== $('seek')) $('seek').value = p / buffer.duration * 1000;
