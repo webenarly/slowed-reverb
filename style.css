@@ -1,0 +1,21 @@
+:root { --bg:#0f2e33; --panel:#17424a; --ink:#e6f4f1; --accent:#ffb454; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:32rem; margin:auto; padding:2rem 1rem; display:grid; gap:1.25rem; }
+h1 { margin:0; font:700 3.5rem/1 Georgia, serif; }
+p { margin:0; }
+#drop { border:2px dashed var(--accent); border-radius:12px; padding:1.25rem; text-align:center; cursor:pointer; overflow-wrap:anywhere; }
+#drop.over, #drop:focus-within { background:var(--panel); }
+#file { position:absolute; opacity:0; width:1px; }
+#disc { width:12rem; aspect-ratio:1; margin:auto; border-radius:50%;
+  background:radial-gradient(circle, var(--bg) 4%, var(--accent) 5% 30%, transparent 31%),
+    conic-gradient(#061518, #2b5a62, #061518, #2b5a62, #061518); }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+#seek { flex:1; min-width:8rem; }
+button { font:inherit; padding:.6rem 1rem; border:0; border-radius:8px; background:var(--panel); color:var(--ink); cursor:pointer; }
+#play, #save { background:var(--accent); color:var(--bg); font-weight:700; }
+button:disabled { opacity:.4; cursor:default; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+input[type=range] { accent-color:var(--accent); }
+label input[type=range] { width:100%; }
+label output { float:right; }
