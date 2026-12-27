@@ -84,7 +84,7 @@ async function load(file) {
   try {
     buffer = await ctx.decodeAudioData(await file.arrayBuffer());
   } catch {
-    $('status').textContent = 'Could not read this file. Try an MP3 or WAV.';
+    $('status').textContent = 'Could not read this file. Try an MP3, WAV or MP4 with sound.';
     return;
   }
   fileName = file.name.replace(/\.[^.]+$/, '');
@@ -167,17 +167,17 @@ function draw() {
   const data = new Uint8Array(64);
   analyser?.getByteFrequencyData(data);
   viz.fillStyle = '#0f2e33';
-  viz.fillRect(0, 0, 720, 720);
+  viz.fillRect(0, 0, 720, 1280);
   viz.save();
-  viz.translate(360, 300);
+  viz.translate(360, 500);
   viz.rotate(angle * Math.PI / 180);
   viz.beginPath();
-  viz.arc(0, 0, 220, 0, 7);
+  viz.arc(0, 0, 290, 0, 7);
   viz.fillStyle = '#061518';
   viz.fill();
   viz.clip();
   if (cover) {
-    const k = 440 / Math.min(cover.width, cover.height);
+    const k = 580 / Math.min(cover.width, cover.height);
     viz.drawImage(cover, -cover.width * k / 2, -cover.height * k / 2, cover.width * k, cover.height * k);
   } else {
     viz.fillStyle = '#ffb454';
@@ -188,19 +188,18 @@ function draw() {
   viz.restore();
   viz.fillStyle = '#ffb454';
   data.slice(0, 40).forEach((v, i) => {
-    const h = 8 + v / 255 * 110;
-    viz.fillRect(62 + i * 15, 650 - h, 9, h);
+    const h = 8 + v / 255 * 180;
+    viz.fillRect(62 + i * 15, 1040 - h, 9, h);
   });
   viz.fillStyle = '#e6f4f1';
   viz.font = '28px system-ui';
   viz.textAlign = 'center';
-  viz.fillText(fileName, 360, 695, 660);
+  viz.fillText(buffer ? fileName : 'Velvet Tempo', 360, 1110, 640);
 }
 
 function lock(on) {
   $('controls').disabled = on;
-  ['play', 'seek', 'save', 'file', 'link'].forEach(id => $(id).disabled = on);
-  $('linkForm').querySelector('button').disabled = on;
+  ['play', 'seek', 'save', 'file'].forEach(id => $(id).disabled = on);
   $('savev').textContent = on ? 'Cancel video' : 'Download video';
 }
 
@@ -236,22 +235,6 @@ $('savev').onclick = saveVideo;
 $('cover').onchange = async e => {
   if (e.target.files[0]) cover = await createImageBitmap(e.target.files[0]);
 };
-$('linkForm').onsubmit = async e => {
-  e.preventDefault();
-  $('status').textContent = 'Loading link…';
-  try {
-    const url = new URL($('link').value);
-    if (/youtube\.com|youtu\.be|spotify\.com|soundcloud\.com|tiktok\.com|facebook\.com/.test(url.hostname))
-      throw new Error('YouTube, Spotify and similar links are not supported. Upload a file you have the right to use.');
-    const res = await fetch(url).catch(() => null);
-    if (!res?.ok) throw new Error('This site does not allow the file to be loaded. Upload it instead.');
-    const blob = await res.blob();
-    await load(new File([blob], decodeURIComponent(url.pathname.split('/').pop()) || 'song'));
-  } catch (err) {
-    $('status').textContent = err.message;
-  }
-};
-
 function frame(now) {
   if (playing || !matchMedia('(prefers-reduced-motion: reduce)').matches)
     angle += (now - last) * (playing ? 0.12 * rate : 0);

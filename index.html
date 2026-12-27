@@ -17,11 +17,7 @@
   <section class="hero">
     <h1>Give your songs room to breathe</h1>
     <p>Slowed + reverb versions as audio and video, made in your browser.</p>
-    <form id="linkForm">
-      <input type="url" id="link" placeholder="Paste a direct MP3 or WAV link" aria-label="Audio file link" required>
-      <button>Load link</button>
-    </form>
-    <label id="drop"><input type="file" id="file" accept="audio/*">or upload a song / drop it here</label>
+    <label id="drop"><input type="file" id="file" accept="audio/*,video/*"><strong>Upload a song or video</strong><br>or drop it here</label>
     <p id="status" role="status"></p>
   </section>
 
@@ -41,7 +37,7 @@
       <label>Video cover photo (optional)<input type="file" id="cover" accept="image/*"></label>
     </fieldset>
     <div class="preview">
-      <canvas id="viz" width="720" height="720" aria-label="Video preview"></canvas>
+      <canvas id="viz" width="720" height="1280" aria-label="Video preview"></canvas>
       <div class="row">
         <button type="button" id="play" disabled>Play</button>
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" disabled>
@@ -57,9 +53,9 @@
   <section id="how">
     <h2>How it works</h2>
     <ol class="steps">
-      <li><h3>Add a song</h3>Paste a direct audio file link or upload from your device.</li>
+      <li><h3>Add a song</h3>Upload a song or your own video from your device.</li>
       <li><h3>Shape the sound</h3>Start with a preset, then fine tune it while it plays.</li>
-      <li><h3>Download</h3>Save it as WAV audio or as a video.</li>
+      <li><h3>Download</h3>Save it as WAV audio or as a 9:16 video for Reels, Shorts and TikTok.</li>
     </ol>
   </section>
 
